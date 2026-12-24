@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>冬夜来信</title>
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 44%,#20243e,#060c1b 60%,#030611);color:#ffe1ac;font-family:Georgia,serif}
+main{width:90vw;max-width:420px}
+svg{display:block;margin:auto;filter:drop-shadow(0 0 12px #ffbb70);animation:breathe 2.4s ease-in-out infinite alternate}
+@keyframes breathe{to{transform:scale(1.1);opacity:.66}}
+h1{font-size:24px;font-weight:400;letter-spacing:.25em;margin:26px auto 14px}
+small{color:#dcb88b;letter-spacing:.32em;font-size:10px}
+p{font-size:14px;line-height:1.8;color:#c4d3ec}
+button{border:1px solid #ffd39980;color:inherit;background:none;border-radius:22px;padding:10px 26px}
+</style><main><svg width="92" height="92" viewBox="0 0 100 100" fill="none" stroke="#ffe1aa"><circle cx="50" cy="50" r="37" opacity=".38"/><path d="M50 4 Q52 48 93 50 Q52 52 50 96 Q48 52 7 50 Q48 48 50 4Z" fill="#ffdb9833"/><path d="M24 24L76 76M24 76L76 24" opacity=".55"/></svg>
+<h1>冬夜来信</h1><small>A WINTER LETTER</small>
+<p id="status" role="status">请使用专属二维码打开</p><button hidden onclick="location.reload()">重新加载</button></main>
+<script>
+(async()=>{
+ const text=document.getElementById('status'),retry=document.querySelector('button')
+ const fragment=location.hash.slice(1)
+ if(!/^[A-Za-z0-9_-]{43}$/.test(fragment))return
+ if(!window.crypto?.subtle){text.textContent='请用系统浏览器打开完整链接';return}
+ let stage=0
+ try{
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+ text.textContent='正在点亮星光…'
+ const resp=await fetch('./gift.bin',{referrerPolicy:'no-referrer'})
+ if(!resp.ok)throw Error()
+ const total=Number(resp.headers.get('Content-Length'))
+ let buf
+ if(resp.body?.getReader){
+ const reader=resp.body.getReader(),parts=[];let n=0
+ while(true){const {done,value}=await reader.read();if(done)break;parts.push(value);n+=value.length
+ if(total)text.textContent='正在点亮星光 · '+Math.floor(n*100/total)+'%'}
+ buf=new Uint8Array(await new Blob(parts).arrayBuffer())
+ }else buf=new Uint8Array(await resp.arrayBuffer())
+ stage=1
+ const compressed=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12))
+ stage=2
+ let raw
+ if(window.DecompressionStream)raw=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ else{
+ await new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='./inflate.js';el.onload=resolve;el.onerror=reject;document.head.append(el)})
+ raw=new TextDecoder().decode(fflate.gunzipSync(new Uint8Array(compressed)))}
+ const [html,code]=JSON.parse(raw)
+ document.open();document.write(html);document.close()
+ const el=document.createElement('script');el.type='module';el.textContent=code;document.body.append(el)
+ }catch(e){text.textContent=stage===1?'无法解锁，请重新扫描专属二维码':'加载失败，请检查网络后重试';retry.hidden=false}
+})()
+</script></html>
